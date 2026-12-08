@@ -11,12 +11,11 @@ import br.com.sonhodeinfancia.totem.payment.PlugPagService
 import br.com.sonhodeinfancia.totem.printing.FichaPrinter
 import br.com.sonhodeinfancia.totem.ui.TotemApp
 import br.com.sonhodeinfancia.totem.ui.TotemViewModel
-import br.com.uol.pagseguro.plugpagservice.wrapper.PlugPag
 import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
 
-    private val plugPag: PlugPag? by inject()
+    private val plugPagService: PlugPagService by inject()
 
     @Suppress("UNCHECKED_CAST")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,7 +25,6 @@ class MainActivity : ComponentActivity() {
 
         val repository = OrderRepository(applicationContext)
         val fichaPrinter = FichaPrinter(applicationContext)
-        val plugPagService = PlugPagService(plugPag)
 
         val factory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
