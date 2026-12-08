@@ -24,6 +24,7 @@ import br.com.sonhodeinfancia.totem.ui.rememberAssetImage
 @Composable
 fun AttractScreen(
     priceCents: Int,
+    demoMode: Boolean = false,
     onStart: () -> Unit,
     onOperator: () -> Unit
 ) {
@@ -58,6 +59,14 @@ fun AttractScreen(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 4.dp)
         )
+        if (demoMode) {
+            Text(
+                text = "Modo demonstração — o pagamento só funciona na maquininha",
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 4.dp, start = 16.dp, end = 16.dp)
+            )
+        }
         Spacer(modifier = Modifier.height(16.dp))
         TotemButton(
             text = "TOQUE PARA PEDIR",
