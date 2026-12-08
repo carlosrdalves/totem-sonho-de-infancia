@@ -31,6 +31,7 @@ fun TotemApp(viewModel: TotemViewModel) {
             when (viewModel.screen) {
                 Screen.Attract -> AttractScreen(
                     priceCents = viewModel.priceCents,
+                    demoMode = viewModel.isDemoMode,
                     onStart = { viewModel.startOrder() },
                     onOperator = { viewModel.openOperator() }
                 )
