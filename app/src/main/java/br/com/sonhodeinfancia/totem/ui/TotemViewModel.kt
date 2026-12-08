@@ -79,6 +79,10 @@ class TotemViewModel(
     var pinError by mutableStateOf(false)
         private set
 
+    /** true quando o app roda num celular/tablet comum, sem a maquininha. */
+    val isDemoMode: Boolean
+        get() = !plugPagService.isTerminalAvailable()
+
     private var lastInteractionMillis = System.currentTimeMillis()
     private var paymentJob: Job? = null
     private var paymentCancelled = false
@@ -148,8 +152,16 @@ class TotemViewModel(
         screen = Screen.Paying
 
         paymentJob = viewModelScope.launch {
+            var ficha = -1
             try {
-                val ficha = repository.reserveFichaNumber()
+                ficha = repository.reserveFichaNumber()
+                if (!plugPagService.isTerminalAvailable()) {
+                    finishFailed(
+                        ficha, flavor, method,
+                        "Modo demonstração: o pagamento só funciona na maquininha PagBank."
+                    )
+                    return@launch
+                }
                 if (!plugPagService.isAuthenticated()) {
                     plugPagService.startOnBoarding()
                     finishFailed(
@@ -193,6 +205,18 @@ class TotemViewModel(
                         PaymentErrors.friendlyMessage(result.errorCode),
                         PaymentErrors.suggestOtherCardType(result.errorCode)
                     )
+                }
+            } catch (e: Exception) {
+                if (ficha >= 0) {
+                    finishFailed(
+                        ficha, flavor, method,
+                        "Não foi possível falar com a maquininha. Tente de novo."
+                    )
+                } else {
+                    lastOutcome = PaymentOutcome(
+                        false, "Não foi possível falar com a maquininha. Tente de novo."
+                    )
+                    screen = Screen.PayMethod
                 }
             } finally {
                 paying = false
