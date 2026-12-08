@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Totem Sonho de Infância</string>
+    <string name="attract_title">SONHO DE INFÂNCIA</string>
+    <string name="attract_subtitle">Sorvete americano</string>
+    <string name="attract_cta">TOQUE PARA PEDIR</string>
+    <string name="flavors_title">Escolha a calda</string>
+    <string name="confirm_title">Confirme seu pedido</string>
+    <string name="pay_title">Como você vai pagar?</string>
+    <string name="pay_debit">Débito</string>
+    <string name="pay_credit">Crédito</string>
+    <string name="pay_pix">Pix</string>
+    <string name="pay_button">PAGAR</string>
+    <string name="back">Voltar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="try_again">Tentar de novo</string>
+    <string name="new_order">Novo pedido</string>
+    <string name="approved">Pagamento aprovado!</string>
+    <string name="operator_title">Área do operador</string>
+    <string name="pin_title">Digite o PIN do operador</string>
+    <string name="wrong_pin">PIN incorreto</string>
+</resources>
