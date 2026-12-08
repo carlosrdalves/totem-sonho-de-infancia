@@ -16,7 +16,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Camada fina sobre o PlugPag (singleton via Koin).
+ * Camada fina sobre o PlugPag (singleton via Koin, pode ser null).
+ *
+ * O [plugpag] é null quando o app roda fora da maquininha PagBank
+ * (celular ou tablet comum, para teste/demonstração): nesse caso o
+ * app abre normalmente, mostra "modo demonstração" e só o pagamento,
+ * o estorno e a impressão ficam indisponíveis — nada aqui pode
+ * derrubar o app.
  *
  * Regras do README do demo oficial, respeitadas aqui:
  * - operações de pagamento/estorno/impressão são BLOCANTES: nunca duas
@@ -24,26 +30,38 @@ import kotlinx.coroutines.withContext
  * - antes de ativar, verificar [isAuthenticated];
  * - registrar o listener de eventos para mostrar as instruções ao cliente.
  */
-class PlugPagService(private val plugpag: PlugPag) {
+class PlugPagService(private val plugpag: PlugPag?) {
 
-    fun isAuthenticated(): Boolean = plugpag.isAuthenticated()
+    /** false quando o app roda fora da maquininha (modo demonstração). */
+    fun isTerminalAvailable(): Boolean = plugpag != null
 
-    fun startOnBoarding() = plugpag.startOnBoarding()
+    fun isAuthenticated(): Boolean = plugpag?.isAuthenticated() ?: false
 
-    fun isBusy(): Boolean = plugpag.isServiceBusy()
+    fun startOnBoarding() {
+        plugpag?.startOnBoarding()
+    }
 
-    fun abort() = plugpag.abort()
+    fun isBusy(): Boolean = plugpag?.isServiceBusy() ?: false
 
-    fun getModel(): String = runCatching { plugpag.getModel() }.getOrDefault("?")
+    fun abort() {
+        plugpag?.abort()
+    }
 
-    fun getSerial(): String = runCatching { plugpag.getSerialNumber() }.getOrDefault("?")
+    fun getModel(): String =
+        plugpag?.let { pp -> runCatching { pp.getModel() }.getOrDefault("?") } ?: "?"
 
-    fun reboot() = plugpag.reboot()
+    fun getSerial(): String =
+        plugpag?.let { pp -> runCatching { pp.getSerialNumber() }.getOrDefault("?") } ?: "?"
+
+    fun reboot() {
+        plugpag?.reboot()
+    }
 
     /** Cores da identidade Sonho de Infância nas telas transacionais do PlugPag. */
     fun applyBrandStyle() {
+        val pp = plugpag ?: return
         runCatching {
-            plugpag.setStyleData(
+            pp.setStyleData(
                 PlugPagStyleData(
                     genericButtonBackground = Color.rgb(0xE8, 0x43, 0x7D),
                     genericButtonTextColor = Color.WHITE
@@ -54,8 +72,9 @@ class PlugPagService(private val plugpag: PlugPag) {
 
     /** O app abre ao iniciar uma venda (Launcher PagBank 2.2.0+). */
     fun configureDeepLink() {
+        val pp = plugpag ?: return
         runCatching {
-            plugpag.setDeeplink(DeepLink.SELL, "app://totemsonho/home")
+            pp.setDeeplink(DeepLink.SELL, "app://totemsonho/home")
         }
     }
 
@@ -64,6 +83,9 @@ class PlugPagService(private val plugpag: PlugPag) {
      * da thread principal. O [onEvent] recebe as mensagens do serviço
      * ("insira o cartão", "aproxime o cartão", QR Code do Pix...); quando
      * o texto é "*", é um dígito de senha sendo digitado.
+     *
+     * Lança IllegalStateException quando não há terminal (modo demonstração);
+     * quem chama deve verificar [isTerminalAvailable] antes.
      */
     suspend fun pay(
         amountCents: Int,
@@ -71,7 +93,8 @@ class PlugPagService(private val plugpag: PlugPag) {
         userCode: String,
         onEvent: (String) -> Unit
     ): PlugPagTransactionResult = withContext(Dispatchers.Default) {
-        plugpag.setEventListener(object : PlugPagEventListener {
+        val pp = plugpag ?: throw IllegalStateException("Terminal PagBank não disponível")
+        pp.setEventListener(object : PlugPagEventListener {
             override fun onEvent(data: PlugPagEventData) {
                 when (data.eventCode) {
                     PlugPagEventData.EVENT_CODE_DIGIT_PASSWORD -> onEvent("*")
@@ -81,7 +104,7 @@ class PlugPagService(private val plugpag: PlugPag) {
             }
         })
 
-        plugpag.setPlugPagCustomPrinterLayout(
+        pp.setPlugPagCustomPrinterLayout(
             PlugPagCustomPrinterLayout(
                 "Imprimir via do cliente?",
                 "#000000",
@@ -95,7 +118,7 @@ class PlugPagService(private val plugpag: PlugPag) {
             )
         )
 
-        plugpag.doPayment(
+        pp.doPayment(
             PlugPagPaymentData(
                 type,
                 amountCents,
@@ -109,27 +132,31 @@ class PlugPagService(private val plugpag: PlugPag) {
 
     /** Imprime um arquivo de imagem (a ficha) — caminho absoluto do arquivo. */
     suspend fun printFile(path: String): PlugPagPrintResult = withContext(Dispatchers.Default) {
-        plugpag.printFromFile(
+        val pp = plugpag ?: throw IllegalStateException("Terminal PagBank não disponível")
+        pp.printFromFile(
             PlugPagPrinterData(path, printerQuality = 4, steps = 0)
         )
     }
 
-    fun reprintCustomerReceipt() = runCatching { plugpag.reprintCustomerReceipt() }
+    fun reprintCustomerReceipt() =
+        plugpag?.let { pp -> runCatching { pp.reprintCustomerReceipt() } }
 
-    fun reprintEstablishmentReceipt() = runCatching { plugpag.reprintStablishmentReceipt() }
+    fun reprintEstablishmentReceipt() =
+        plugpag?.let { pp -> runCatching { pp.reprintEstablishmentReceipt() } }
 
     /**
      * Estorna a última transação aprovada. Retorna null quando não há
-     * transação válida para estornar.
+     * transação válida para estornar ou quando não há terminal.
      */
     suspend fun voidLastTransaction(): PlugPagTransactionResult? = withContext(Dispatchers.Default) {
-        val last = plugpag.getLastApprovedTransaction()
+        val pp = plugpag ?: return@withContext null
+        val last = pp.getLastApprovedTransaction()
         if (last.result == null || last.transactionCode.isNullOrEmpty() ||
             last.transactionId.isNullOrEmpty()
         ) {
             return@withContext null
         }
-        plugpag.voidPayment(
+        pp.voidPayment(
             PlugPagVoidData(
                 transactionCode = last.transactionCode!!,
                 transactionId = last.transactionId!!,
