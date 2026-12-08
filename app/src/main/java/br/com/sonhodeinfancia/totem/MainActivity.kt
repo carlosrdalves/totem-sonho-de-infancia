@@ -16,7 +16,7 @@ import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
 
-    private val plugPag: PlugPag by inject()
+    private val plugPag: PlugPag? by inject()
 
     @Suppress("UNCHECKED_CAST")
     override fun onCreate(savedInstanceState: Bundle?) {
