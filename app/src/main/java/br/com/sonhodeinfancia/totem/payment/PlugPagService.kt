@@ -142,7 +142,7 @@ class PlugPagService(private val plugpag: PlugPag?) {
         plugpag?.let { pp -> runCatching { pp.reprintCustomerReceipt() } }
 
     fun reprintEstablishmentReceipt() =
-        plugpag?.let { pp -> runCatching { pp.reprintEstablishmentReceipt() } }
+        plugpag?.let { pp -> runCatching { pp.reprintStablishmentReceipt() } }
 
     /**
      * Estorna a última transação aprovada. Retorna null quando não há
